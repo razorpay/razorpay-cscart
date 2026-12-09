@@ -46,8 +46,8 @@ else
     $razorpayPayment = new RazorpayPayment();
     //check for webhook last updated
     $WebhookFlag = $processor_data['processor_params']['webhook_flag'];
-    $processorId = (int)$processor_data['processor_id'];
-    $paymentId = db_get_row('SELECT payment_id FROM ?:payments WHERE processor_id=?i', $processorId)['payment_id'];
+    // The payment method this order is paid with, not the first Razorpay row in the table.
+    $paymentId = (int)$order_info['payment_id'];
     
     if (empty($WebhookFlag) === true)
     {
@@ -196,7 +196,7 @@ function autoEnableWebhook($processor_data, $paymentId)
       $webhookSecret = $processor_data['processor_params']['webhook_secret'];
    }
 
-   updateDbProcessorParams($processor_data, $paymentId); 
+   fn_rzp_update_payment_processor_params($paymentId, $processor_data['processor_params']);
 
    $supportedWebhookEvents  = array(
          'payment.authorized',
@@ -265,9 +265,5 @@ function generateSecret(){
  
     return $secret;
  }
- 
-function updateDbProcessorParams($processorData, $paymentId){
-    db_query('UPDATE ?:payments SET processor_params=?s WHERE payment_id = ?i', serialize($processorData['processor_params']), $paymentId);
-}
 
 ?>
