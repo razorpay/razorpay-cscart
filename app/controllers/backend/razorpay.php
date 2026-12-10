@@ -8,6 +8,15 @@ if ($_REQUEST['dispatch'] == 'razorpay.manage')
 {
    if ($_SERVER['REQUEST_METHOD'] === 'POST')
    {
+      // This controller is not registered in CS-Cart's admin permission schema, so the
+      // dispatcher authorises it for every admin account (admin schema allows controllers
+      // it does not list). Require the same privilege CS-Cart enforces on its own payment
+      // configuration, before reading any submitted value. (STRIX-14686)
+      if (fn_check_permissions('payments', 'manage', 'admin', 'POST', $_REQUEST) === false)
+      {
+         return array(CONTROLLER_STATUS_DENIED);
+      }
+
       $keyId = $_REQUEST['keyid'];
       $keySecret = $_REQUEST['keysecret'];
       $webhookUrl = "http".(isset($_SERVER['HTTPS']) and $_SERVER['HTTPS'] === 'on'? "s": "") 
