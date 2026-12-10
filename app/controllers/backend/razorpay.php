@@ -164,8 +164,9 @@ function compareProcessorParams($processorParamsForm, $processorParamsDb){
 }
 
 function generateSecret(){
-   $alphanumericString = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-=~!@#$%^&*()_+,./<>?;:[]{}|abcdefghijklmnopqrstuvwxyz';
-   $secret = substr(str_shuffle($alphanumericString), 0, 20);
+   // STRIX-14389: use the OS CSPRNG. str_shuffle() relies on the Mersenne
+   // Twister, which is predictable and unfit for a webhook signing secret.
+   $secret = bin2hex(random_bytes(20));
 
    return $secret;
 }
