@@ -151,9 +151,31 @@ class RZP_Webhook
      */
     protected function orderPaid(array $data, array $orderData)
     {
-        $orderId = $data['payload']['payment']['entity']['notes']['cs_order_id'];
+        // STRIX-14361: complete the order the paid Razorpay order was created for,
+        // read from its receipt in the signed payload (set server-side in
+        // RazorpayPayment::getOrderData), not the client-controlled payment note.
+        // Otherwise a shopper could pay for order A while naming order B of the
+        // same total in the note and have both orders marked paid.
+        $orderId = isset($data['payload']['order']['entity']['receipt'])
+            ? $data['payload']['order']['entity']['receipt']
+            : '';
 
-        $orderAmount = (int) number_format((fn_rzp_adjust_amount($orderData['total'], $this->paymentCurrency) * 100), 0, '.', '');
+        if (empty($orderId) === true)
+        {
+            header('Status: 400 Missing order receipt', true, 400);
+            exit;
+        }
+
+        // Re-read the order named by the receipt; the one loaded from the note is ignored.
+        $orderData = fn_get_order_info($orderId);
+        if (is_array($orderData) === false)
+        {
+            header('Status: 400 Unknown order', true, 400);
+            exit;
+        }
+
+        $currency = $orderData['payment_method']['processor_params']['currency'];
+        $orderAmount = (int) number_format((fn_rzp_adjust_amount($orderData['total'], $currency) * 100), 0, '.', '');
 
         if(($orderData['status'] === 'N') and 
             ($orderAmount === $data['payload']['payment']['entity']['amount']))
