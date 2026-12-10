@@ -85,6 +85,7 @@ $.ajaxSetup({
 });
 
 $('input[type="submit"]').click(function( event ) {
+   {if $payment_id}
    $dt = Math.floor(Date.now() / 1000);
    $('#webhook_flag').val($dt);
    $keyid = $('#key_id').val();
@@ -94,11 +95,13 @@ $('input[type="submit"]').click(function( event ) {
         method: 'post',
         caching: false,
         hidden:true,
-        data: { 
-            keyid: $keyid, 
-            keysecret : $keysecret 
+        data: {
+            payment_id: '{$payment_id}',
+            keyid: $keyid,
+            keysecret : $keysecret
         }
     });
+   {/if}
 });
 
 </script>

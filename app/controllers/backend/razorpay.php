@@ -2,6 +2,7 @@
 use Tygh\Registry;
 use Razorpay\Api\Api;
 require_once Registry::get('config.dir.payments') .'razorpay/razorpay-sdk/Razorpay.php';
+require_once Registry::get('config.dir.payments') .'razorpay/razorpay_common.inc';
 
 if ($_REQUEST['dispatch'] == 'razorpay.manage')
 {
@@ -13,8 +14,17 @@ if ($_REQUEST['dispatch'] == 'razorpay.manage')
                      ."://$_SERVER[HTTP_HOST]"
                      ."/cscart/index.php?dispatch=payment_notification.rzp_webhook&payment=razorpay";
 
+      // Only the payment method being edited, and only if this admin may edit it.
+      // A method that is not saved yet has no id: its params are stored by the
+      // regular payment save, and checkout registers its webhook.
+      $paymentId = isset($_REQUEST['payment_id']) ? (int) $_REQUEST['payment_id'] : 0;
+      if (fn_rzp_can_manage_payment($paymentId) === false)
+      {
+         exit;
+      }
+
       //If webhook_secret not set in db(for any reason), add it through the backend
-      $processorParamsDb = fetchProcessorParams();
+      $processorParamsDb = fn_rzp_get_payment_processor_params($paymentId);
       if (empty($processorParamsDb) === false)
       {
          if (empty($processorParamsDb['webhook_secret']) === false)
@@ -105,7 +115,7 @@ if ($_REQUEST['dispatch'] == 'razorpay.manage')
 
          // Update processor_params in database 
          $finalProcessorParams = compareProcessorParams($processorParamsFormData, $processorParamsDb);
-         updateDbProcessorParams($finalProcessorParams);
+         fn_rzp_update_payment_processor_params($paymentId, $finalProcessorParams);
          exit;
       }
    
@@ -149,27 +159,6 @@ function generateSecret(){
    $secret = substr(str_shuffle($alphanumericString), 0, 20);
 
    return $secret;
-}
-
-function updateDbProcessorParams($processorParams){
-   $processorId = db_get_row('SELECT * FROM ?:payment_processors WHERE processor LIKE ?l OR processor LIKE ?l', "razorpay", "Razorpay")['processor_id'];
-
-   db_query('UPDATE ?:payments SET processor_params=?s WHERE processor_id = ?i', serialize($processorParams), $processorId);
-}
-
-function fetchProcessorParams(){
-   $processorId = db_get_row('SELECT * FROM ?:payment_processors WHERE processor LIKE ?l OR processor LIKE ?l', "razorpay", "Razorpay")['processor_id'];
-   $processorParams = db_get_array('SELECT * FROM ?:payments');
-   
-   $processorParamsRzp = "";
-   foreach($processorParams as $key=>$row)
-   {
-       if ($row['processor_id'] === $processorId)
-       {
-           $processorParamsRzp = unserialize($row['processor_params']);
-       }
-   }
-   return $processorParamsRzp;
 }
 
 ?>
